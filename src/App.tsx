@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import WelcomeScreen from '@/screens/WelcomeScreen';
 import WhyBestScreen from '@/screens/WhyBestScreen';
 import TimelineScreen from '@/screens/TimelineScreen';
@@ -26,9 +26,18 @@ const ORDER: Screen[] = [
   'family',
 ];
 
+// Background song — put your file at: project/public/audio/birthday-song.mp3
+// It starts playing once the person reaches the "why" screen (i.e. after
+// they've clicked "Enter into this World" on the Welcome screen), and keeps
+// playing continuously through the rest of the screens without restarting.
+const SONG_SRC = '/audio/birthday-song.mp3';
+const SONG_START_SCREEN: Screen = 'why';
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('welcome');
   const [transitioning, setTransitioning] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const musicStartedRef = useRef(false);
 
   const go = useCallback((next: Screen) => {
     setTransitioning(true);
@@ -43,6 +52,35 @@ export default function App() {
   }, [screen]);
 
   const idx = ORDER.indexOf(screen);
+  const startIdx = ORDER.indexOf(SONG_START_SCREEN);
+
+  // Create the audio element once.
+  useEffect(() => {
+    const audio = new Audio(SONG_SRC);
+    audio.loop = true;
+    audio.volume = 0.5;
+    audioRef.current = audio;
+    return () => {
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, []);
+
+  // Start the song the first time the user reaches SONG_START_SCREEN (or
+  // any screen after it), then just let it keep looping — it never
+  // restarts on later screen changes.
+  useEffect(() => {
+    if (musicStartedRef.current) return;
+    if (idx < startIdx) return;
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.play().catch(() => {
+      // Autoplay was blocked (rare, since this fires right after a click on
+      // the previous screen's button) — it will simply stay silent rather
+      // than throwing.
+    });
+    musicStartedRef.current = true;
+  }, [idx, startIdx]);
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden">
